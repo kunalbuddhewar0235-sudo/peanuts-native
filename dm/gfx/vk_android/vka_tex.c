@@ -1858,6 +1858,15 @@ static void img_evict_locked(vka_img *im) {
 static uint64_t g_img_lim, g_lim_frame, g_prune_dry, g_img_ws;   // g_img_ws: the working set at the last limit update (vktl_in ws_bytes)
 static vktl_psi g_psi;   // the pressure policy across updates (vktl_psi_update: hysteresis, so a spike does not flap the limit)
 static uint64_t meminfo_kb(const char *buf, const char *key) { const char *p = strstr(buf, key); return p ? strtoull(p + strlen(key), NULL, 10) : 0; }
+// Resident host memory is a pressure signal, not an allocation total: it can overlap mapped guest pages and Vulkan mappings.
+static uint64_t process_rss_bytes(void) {
+    int fd = open("/proc/self/status", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    char b[4096]; ssize_t n = read(fd, b, sizeof b - 1); close(fd);
+    if (n <= 0) return 0;
+    b[n] = 0;
+    return meminfo_kb(b, "VmRSS:") << 10;
+}
 // /proc/pressure/memory: the share of the last 10 s that some (full: every) task stalled on memory, in percent (-1 = not known). Android's lmkd decides by these, not by MemAvailable
 static void psi_read(double *some, double *full) {   // either may be NULL
     if (some) *some = -1;
@@ -1966,6 +1975,22 @@ static void img_limit_update(uint64_t cur_frame) {   // caller holds g_tmu
     // The profile's low-RAM ceiling (low_ram_img_cache_max_mb, vka_lowram.h): on top of the measured limit, which still acts below it; DM_VK_IMG_LIMIT_MB replaces both
     uint64_t measured = lim, ceil_mb = env <= 0 && DM_GAME_LOW_RAM_IMG_CACHE_MAX_MB && vka_low_ram() ? DM_GAME_LOW_RAM_IMG_CACHE_MAX_MB : 0;
     lim = vklr_ceiling(lim, ceil_mb << 20);
+    // 4 GiB soft target: VmRSS is only a trigger because it can overlap guest and Vulkan mappings.
+    // Reclaim measured excess from cache headroom; the working set and existing 512 MiB floor stay protected.
+    uint64_t soft_mb = (uint64_t)VKA_ENV("DM_VK_PROCESS_SOFT_MB", 4096);
+    uint64_t rss = process_rss_bytes();
+    uint64_t soft_bytes = soft_mb << 20;
+    if (env <= 0 && rss && soft_bytes && rss > soft_bytes) {
+        uint64_t over = rss - soft_bytes;
+        uint64_t floor = in.ws_bytes > VKTL_FLOOR ? in.ws_bytes : VKTL_FLOOR;
+        uint64_t rss_lim = imgs > over ? imgs - over : floor;
+        if (rss_lim < floor) rss_lim = floor;
+        lim = vklr_ceiling(lim, rss_lim);
+        static _Atomic int nr;
+        if (atomic_fetch_add(&nr, 1) < 32)
+            VLOG("process memory soft target: VmRSS %.0f MiB exceeds %llu MiB by %.0f MiB; image-cache limit %.0f MiB (working set %.0f MiB protected)",
+                 rss / 1048576.0, (unsigned long long)soft_mb, over / 1048576.0, lim / 1048576.0, in.ws_bytes / 1048576.0);
+    }
     // The state vktl_pressure_limit gives RAM back in, and so the one vktl_evictable may take a GPU-written image in: the policy's own shrink mark, not a literal. With the
     // pressure term off there is no such state, so the gate stays shut, as the build before this rule had it
     g_psi_shrink = env <= 0 && cfg.psi == 1 && pressed && in.psi_some10 >= cfg.shrink;
