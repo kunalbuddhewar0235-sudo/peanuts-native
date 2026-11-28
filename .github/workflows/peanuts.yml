@@ -45,6 +45,13 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+      - name: Linux file-backed guest memory regression test
+        run: make -C dm/host/tests fileback
+      - name: 4 GB build-memory profile regression test
+        run: |
+          mkdir -p "$RUNNER_TEMP/build-memory-test"
+          javac -d "$RUNNER_TEMP/build-memory-test" android/app/src/main/java/dev/peanuts/build/BuildMemory.java android/app/src/jvmtest/java/dev/peanuts/build/BuildMemoryJvmTest.java
+          java -cp "$RUNNER_TEMP/build-memory-test" dev.peanuts.build.BuildMemoryJvmTest
       # PEANUTS: the importer's own C tests (ctest), ncz_test (.nsz / .xcz, issue #149) among them; they need cmake, a C compiler and zlib, which the runner has
       - name: Importer tests (dm/peanuts/import, no game data)
         run: |

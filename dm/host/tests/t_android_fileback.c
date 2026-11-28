@@ -5,6 +5,7 @@
 // after the handler opens it, a part taken by a placement is cut out and its file blocks punched, and the rest goes back to anonymous memory with its bytes
 #define _GNU_SOURCE 1
 #include "../../gfx/vk_android/vka_fileback.h"
+#include "../../peanuts/peanuts_fileback_config.h"   // PEANUTS
 #include <pthread.h>
 #include <signal.h>
 #include <stdatomic.h>
@@ -33,6 +34,16 @@ static uint8_t pat(int page, int i) { return (uint8_t)(page * 31 + i * 7 + 1); }
 static void *writer(void *arg) { (void)arg; while (!atomic_load(&g_swap)) sched_yield(); g_lo[5 * PG + 100] = 0xAB; return NULL; }
 
 int main(void) {
+    // PEANUTS begin: numeric masks from existing Android env settings and descriptive names.
+    CHECK(peanuts_fileback_kinds("1") == 1, "numeric shader mask");
+    CHECK(peanuts_fileback_kinds("2") == 2, "numeric texture mask");
+    CHECK(peanuts_fileback_kinds("3") == 3, "numeric combined mask");
+    CHECK(peanuts_fileback_kinds(" 2 ") == 2, "numeric mask with whitespace");
+    CHECK(peanuts_fileback_kinds("shader") == 1, "named shader kind");
+    CHECK(peanuts_fileback_kinds("texture") == 2, "named texture kind");
+    CHECK(peanuts_fileback_kinds("shader,texture") == 3, "named combined kinds");
+    CHECK(peanuts_fileback_kinds("4") == 0 && peanuts_fileback_kinds("unknown") == 0, "invalid kinds rejected");
+    // PEANUTS end
     const char *dir = getenv("TMPDIR"); if (!dir || !*dir) dir = "/tmp";
     struct sigaction sa = {0}; sa.sa_sigaction = on_segv; sa.sa_flags = SA_SIGINFO; sigaction(SIGSEGV, &sa, NULL);
     int pm = open("/proc/self/pagemap", O_RDONLY | O_CLOEXEC);
