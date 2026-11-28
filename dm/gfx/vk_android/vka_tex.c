@@ -1858,9 +1858,33 @@ static void img_evict_locked(vka_img *im) {
 static uint64_t g_img_lim, g_lim_frame, g_prune_dry, g_img_ws;   // g_img_ws: the working set at the last limit update (vktl_in ws_bytes)
 static vktl_psi g_psi;   // the pressure policy across updates (vktl_psi_update: hysteresis, so a spike does not flap the limit)
 static uint64_t meminfo_kb(const char *buf, const char *key) { const char *p = strstr(buf, key); return p ? strtoull(p + strlen(key), NULL, 10) : 0; }
-// Resident host memory is a pressure signal, not an allocation total: it can overlap mapped guest pages and Vulkan mappings.
-static uint64_t process_rss_bytes(void) {
-    int fd = open("/proc/self/status", O_RDONLY | O_CLOEXEC);
+// Prefer Android's per-process cgroup charge when readable: unlike VmRSS it includes charged
+// file cache and kernel memory. It is still not a complete GPU-residency ledger on every vendor
+// kernel, so this is a pressure signal, never a sum to add to guest/Vulkan byte counters.
+static uint64_t process_charged_bytes(void) {
+    char cg[1024] = {0};
+    int fd = open("/proc/self/cgroup", O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) {
+        ssize_t n = read(fd, cg, sizeof cg - 1); close(fd);
+        if (n > 0) {
+            cg[n] = 0;
+            char *p = strstr(cg, "0::");
+            if (p) {
+                p += 3;
+                char *e = strchr(p, '\\n'); if (e) *e = 0;
+                char path[1200];
+                if (*p == '/' && !strstr(p, "..") && snprintf(path, sizeof path, "/sys/fs/cgroup%s/memory.current", p) > 0) {
+                    fd = open(path, O_RDONLY | O_CLOEXEC);
+                    if (fd >= 0) {
+                        char v[64]; n = read(fd, v, sizeof v - 1); close(fd);
+                        if (n > 0) { v[n] = 0; uint64_t b = strtoull(v, NULL, 10); if (b) return b; }
+                    }
+                }
+            }
+        }
+    }
+    // Fallback for kernels that hide cgroup v2 accounting from the app.
+    fd = open("/proc/self/status", O_RDONLY | O_CLOEXEC);
     if (fd < 0) return 0;
     char b[4096]; ssize_t n = read(fd, b, sizeof b - 1); close(fd);
     if (n <= 0) return 0;
@@ -1978,7 +2002,7 @@ static void img_limit_update(uint64_t cur_frame) {   // caller holds g_tmu
     // 4 GiB soft target: VmRSS is only a trigger because it can overlap guest and Vulkan mappings.
     // Reclaim measured excess from cache headroom; the working set and existing 512 MiB floor stay protected.
     uint64_t soft_mb = (uint64_t)VKA_ENV("DM_VK_PROCESS_SOFT_MB", 4096);
-    uint64_t rss = process_rss_bytes();
+    uint64_t rss = process_charged_bytes();
     uint64_t soft_bytes = soft_mb << 20;
     if (env <= 0 && rss && soft_bytes && rss > soft_bytes) {
         uint64_t over = rss - soft_bytes;
