@@ -37,7 +37,7 @@ jobs:
             -PnxGenericHost=true \
             -PnxLsfg=false
       - name: Upload debug APK
-        uses: actions/upload-artifact@ea8c2bde02c2a0c6a5c9d3a2c9e5f5b7b7c4e8a5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: peanuts-native-4gb-memory-lm3-debug
           path: android/app/build/outputs/apk/debug/*.apk
