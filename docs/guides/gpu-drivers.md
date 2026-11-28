@@ -24,6 +24,20 @@ If a game draws wrongly or crashes on one driver, try the other one and say whic
    already have (a zip with a `meta.json`, as other Android emulators use).
 3. The installed driver appears in the list.
 
+## Adreno 8xx experimental Turnip
+
+Peanuts Native's **Install… → Download… → Adreno 8xx Turnip (experimental)** source lists the Android/AdrenoTools A8xx package from The412Banner/Banners-Turnip. Linux-runtime and Wayland packages are deliberately excluded: they are not loadable by this app's Android driver loader.
+
+The A8xx package is an experimental community build, not an official Mesa-supported Adreno 810 target. Its release notes list Adreno 810 among the supported 8xx devices, but automated CI success is not proof that it works on this phone or with every game. The driver is not bundled with the APK and is not selected automatically.
+
+**Safe test procedure**
+1. Keep **System** as the global driver.
+2. Install the A8xx package from the experimental source.
+3. Select it only for one test game in that game's **Game settings → GPU driver**.
+4. Start with default Vulkan environment settings. Do not add `TU_DEBUG=sysmem`, `TU_DEBUG=nolrz`, or other experimental flags unless a specific rendering fault is observed and the driver build's notes recommend that flag for this GPU.
+5. If the game fails to start, shows corruption, or the phone UI flickers, switch that game's driver back to **System** and attach its Peanuts Native log.
+
+For this device, test **Luigi's Mansion 3** first. Compare the same scene and resolution on System versus A8xx Turnip, recording launch success, frame pacing, memory use and temperature. No driver is marked recommended until those device tests pass.
 ## Pick a driver
 
 - **For every game:** Settings › **GPU driver** and pick **System (the phone's own driver)** or an installed driver. It
