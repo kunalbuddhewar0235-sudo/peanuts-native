@@ -45,6 +45,8 @@ jobs:
             echo "::endgroup::"
           done
           exit $fail
+      - name: Linux file-backed guest memory regression test
+        run: make -C dm/host/tests fileback
       # PEANUTS: the importer's own C tests (ctest), ncz_test (.nsz / .xcz, issue #149) among them; they need cmake, a C compiler and zlib, which the runner has
       - name: Importer tests (dm/peanuts/import, no game data)
         run: |
