@@ -28,6 +28,8 @@ romfs_marker	wwiseaudio/streamedfiles.pck
 zip_store	.data:.patch:.pck:.metallib
 
 # ---- Memory ----
+# PEANUTS: 1 GiB low-RAM image-cache ceiling on Android <=12 GiB; measured RAM/PSI policy may lower it.
+low_ram_img_cache_max_mb	1024
 # no virtual address memory (the NPDM declares no system resource): main sets a heap
 mem_reserve	0x100000000
 mem_alias	0x10000000
