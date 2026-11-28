@@ -39,6 +39,7 @@
 #include "vka_mapbudget.h"
 #include "vka_fd_alias.h"
 #include "vka_fileback.h"
+#include "../../peanuts/peanuts_fileback_config.h"   // PEANUTS: numeric and named RAM-saver kinds
 #include "vka_holes.h"   // PEANUTS: ranges given back inside a placed segment
 #include "../../host/plat/plat_guestmap.h"
 
@@ -1752,11 +1753,11 @@ static int fb_kinds(void) {   // bit 1 shader, bit 2 texture; 0 off
         if (!on) VLOG("file-backed pools: off by default, %.1f GiB of RAM (DM_MEM_FILEBACK=1 or the RAM saver turns them on; DM_MEM_FILEBACK_RAM_GB=%lld)", kb / 1048576.0, lim >> 20);
     }
     v = 0;
-    if (on) { const char *ks = k && *k ? k : "shader"; v = (strstr(ks, "shader") ? 1 : 0) | (strstr(ks, "texture") ? 2 : 0);
+    if (on) { const char *ks = k && *k ? k : "shader"; v = peanuts_fileback_kinds(ks);
               if ((v & 1) && !nvn_shader_pools_deferred()) { v &= ~1; VLOG("file-backed pools: shader kind off: DM_VK_PLACE_SHADER_POOLS=1 places shader-code pools for their address"); }
               if (v) VLOG("file-backed pools (DM_MEM_FILEBACK): %s%s%s (DM_MEM_FILEBACK_KINDS=%s), an unlinked file in %s", v & 1 ? "shader-code pools" : "", v == 3 ? " and " : "",
                    v & 2 ? "texture pools (large: flash writes at every area load)" : "", ks, getenv("TMPDIR") ? getenv("TMPDIR") : "(no TMPDIR: off)");
-              if (!v && !strstr(ks, "shader") && !strstr(ks, "texture")) VRED("DM_MEM_FILEBACK_KINDS=%s names no kind (shader, texture): file-backed pools stay off", ks); }
+              if (!v && !strstr(ks, "shader") && !strstr(ks, "texture")) VRED("DM_MEM_FILEBACK_KINDS=%s is invalid (use 1=shader, 2=texture, 3=both, or shader,texture): file-backed pools stay off", ks); }
     return v;
 }
 static int64_t proc_write_bytes(void) {   // /proc/self/io write_bytes, -1 unknown
