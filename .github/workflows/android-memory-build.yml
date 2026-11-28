@@ -38,7 +38,7 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/28.2.13676358
         run: |
-          zsh android/ondevice/build.sh "$RUNNER_TEMP/peanuts-stage" all
+          zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-stage" all
       - name: Build Peanuts Native debug APK for Luigi's Mansion 3
         working-directory: android/app
         env:
