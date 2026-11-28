@@ -37,6 +37,7 @@ final class DriverFetch {
 
     /** The one list of driver repositories: { GitHub owner/name, label } */
     static final String[][] REPOS = {
+        {"The412Banner/Banners-Turnip", "Adreno 8xx Turnip (experimental)"},
         {"MrPurple666/purple-turnip", "Mr. Purple Turnip"},
         {"K11MCH1/AdrenoToolsDrivers", "KIMCHI Turnip"},
         {"whitebelyash/freedreno_turnip-CI", "whitebelyash Turnip CI"},
@@ -100,7 +101,12 @@ final class DriverFetch {
             for (int j = 0; j < as.length(); j++) {
                 JSONObject a = as.getJSONObject(j);
                 String n = a.optString("name", ""), url = a.optString("browser_download_url", "");
-                if (n.toLowerCase(Locale.ROOT).endsWith(".zip") && url.startsWith("https://")) out.add(new Asset(repo, tag, n, url, a.optLong("size", 0)));
+                // The412Banner publishes several incompatible package types in one release. Peanuts Native
+                // can load only the Android/AdrenoTools X11 package; do not offer Linux or Wayland archives.
+                boolean a8xxAndroid = !"The412Banner/Banners-Turnip".equals(repo)
+                        || n.matches("(?i)Turnip-v[0-9.]+-[0-9]{8}-A8xx\\.zip");
+                if (a8xxAndroid && n.toLowerCase(Locale.ROOT).endsWith(".zip") && url.startsWith("https://"))
+                    out.add(new Asset(repo, tag, n, url, a.optLong("size", 0)));
             }
         }
         return out;
