@@ -1871,7 +1871,7 @@ static uint64_t process_charged_bytes(void) {
             char *p = strstr(cg, "0::");
             if (p) {
                 p += 3;
-                char *e = strchr(p, '\\n'); if (e) *e = 0;
+                char *e = strchr(p, '\n'); if (e) *e = 0;
                 char path[1200];
                 if (*p == '/' && !strstr(p, "..") && snprintf(path, sizeof path, "/sys/fs/cgroup%s/memory.current", p) > 0) {
                     fd = open(path, O_RDONLY | O_CLOEXEC);
