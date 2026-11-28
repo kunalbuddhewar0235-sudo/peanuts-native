@@ -148,7 +148,7 @@ DM_MEMSTAT	internal	Diagnostics			text			both						Mac or iOS only
 DM_MEMSTAT_DUMP	developer	Diagnostics			text			both						
 DM_MEM_CAP_GB	internal	Memory			text			both						Mac or iOS only
 DM_MEM_FILEBACK	advanced	Memory	RAM saver		toggle			game		Game settings > RAM saver				
-DM_MEM_FILEBACK_KINDS	developer	Memory	File-backed pool kinds	1 = shader, 2 = texture, 3 = both; named values shader, texture, or shader,texture are also accepted	text		both						
+DM_MEM_FILEBACK_KINDS	developer	Memory	File-backed pool kinds	1 = shader (recommended low-RAM mode); 2 = texture (writes large streamed pools to storage); 3 = both. Named values shader, texture, shader,texture also work	text		both						
 DM_MEM_FILEBACK_MB	developer	Memory			text			both						
 DM_MEM_FILEBACK_RAM_GB	developer	Memory			text			both						
 DM_METAL_CAPTURE	internal	Diagnostics			text			both						Mac or iOS only
