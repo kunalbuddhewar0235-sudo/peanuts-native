@@ -16,8 +16,9 @@ import java.nio.file.Files;
  *   14 GB and more (16 GB)    CpuCores (4)             4         (unchanged)
  *   10-14 GB (12 GB)          CpuCores (4)             3
  *   6.5-10 GB (8 GB)          2                        2
- *   under 6.5 GB              1                        1
+ *   4 GB (and all under 6.5 GB) 1                      1
  *   MemAvailable under 2.5 GB: at most 2 and 2; under 1.5 GB: 1 and 1;   each earlier kill: halved (never under 1)
+ *   4 GB profile: exactly 1 split/shader worker and 1 translator call, before free-memory / prior-kill reductions
  * </pre>
  */
 public final class BuildMemory {
