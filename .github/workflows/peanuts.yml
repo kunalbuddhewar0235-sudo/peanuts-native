@@ -5,7 +5,7 @@ name: peanuts
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, work/4gb-process-memory-target]
   workflow_dispatch:
 
 permissions:
