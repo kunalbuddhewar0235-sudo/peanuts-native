@@ -201,4 +201,7 @@ final class Native {
     static native void prewarmSkip();       // PEANUTS: Play anyway: the preparing step stops where it is
     /** PEANUTS: the "Preparing graphics" notice (vka_exec.c nxhost_warm_status; dev.peanuts.ui.WarmNotice): pipelines still being made while draws are skipped for them, 0 = none, -1 = this host cannot say */
     static native int warmStatus();
+
+    /** Android trim-memory feedback: adjusts the Vulkan image-cache soft target (MiB); 4096 restores the normal target. */
+    static native void memoryPressure(int softTargetMiB);
 }
