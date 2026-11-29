@@ -1730,6 +1730,30 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (started) { Native.motionStop(); if (padMotion != null) padMotion.pause(); Native.lifecycle(0); }
         super.onPause();
     }
+    /** Feed Android memory pressure to the Vulkan cache. This is a reclaim target, not a process-wide hard limit. */
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (!started) return;
+        int target = 4096;
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) target = 2560;
+        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) target = 3072;
+        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) target = 3584;
+        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) target = 3584;
+        try {
+            Native.memoryPressure(target);
+            Native.note("[memory] Android trim level " + level + "; Vulkan image-cache soft target " + target + " MiB");
+        } catch (UnsatisfiedLinkError ignored) { /* older host build */ }
+    }
+
+    @Override public void onLowMemory() {
+        super.onLowMemory();
+        if (!started) return;
+        try {
+            Native.memoryPressure(2048);
+            Native.note("[memory] Android low-memory callback; Vulkan image-cache soft target 2048 MiB");
+        } catch (UnsatisfiedLinkError ignored) { /* older host build */ }
+    }
+
     @Override protected void onStop() {
         if (started) { stopped = true; if (!isChangingConfigurations()) hostInBackground = true; Native.lifecycle(1); }
         if (!isChangingConfigurations()) dev.peanuts.Companion.away();   // PEANUTS: Home or another app is in front: the companion's window leaves the second display (a Presentation outlives its activity's stop)
