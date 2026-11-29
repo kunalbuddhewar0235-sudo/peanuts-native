@@ -1697,6 +1697,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     @Override public void onTopResumedActivityChanged(boolean top) { super.onTopResumedActivityChanged(top); topResumed = top; if (top) dev.peanuts.Companion.gameOnTop(this); else if (started) pinStart(); }   // PEANUTS: back in front (Recents may have moved it to another display): the game goes back to its display, the companion where it belongs (#183)
     @Override protected void onStart() {
         super.onStart();
+        if (started) {
+            try { Native.memoryPressure(4096); } catch (UnsatisfiedLinkError ignored) { /* older host build */ }
+        }
         if (!started) return;
         // back from the background: stays suspended (4 before 2, so the host never lets it run in between) until the tap
         if (stopped && !paused && Prefs.pauseOnReturn(this, titleId()) && !getIntent().getBooleanExtra("no_pause", false)) {
@@ -1735,10 +1738,13 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         super.onTrimMemory(level);
         if (!started) return;
         int target = 4096;
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) target = 2560;
-        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) target = 3072;
-        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) target = 3584;
-        else if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) target = 3584;
+        if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+                || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE) target = 2560;
+        else if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+                || level == android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE) target = 3072;
+        else if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE
+                || level == android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+                || level == android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) target = 3584;
         try {
             Native.memoryPressure(target);
             Native.note("[memory] Android trim level " + level + "; Vulkan image-cache soft target " + target + " MiB");
