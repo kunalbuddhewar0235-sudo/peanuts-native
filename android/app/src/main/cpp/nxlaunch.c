@@ -351,6 +351,17 @@ JNIEXPORT jint JNICALL Java_dev_nxnative_android_Native_start(JNIEnv *env, jclas
     pthread_detach(t);
     return 0;
 }
+// Android's ComponentCallbacks2 pressure signal lowers the Vulkan image-cache soft target.
+// This only reclaims evictable cached images; guest heaps and live GPU resources remain owned by the game.
+JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_memoryPressure(JNIEnv *env, jclass cls, jint soft_mb) {
+    (void)env; (void)cls;
+    if (soft_mb < 512) soft_mb = 512;
+    if (soft_mb > 4096) soft_mb = 4096;
+    char value[16];
+    snprintf(value, sizeof value, "%d", (int)soft_mb);
+    if (setenv("DM_VK_PROCESS_SOFT_MB", value, 1) == 0 && nxhost_env_changed) nxhost_env_changed();
+}
+
 JNIEXPORT void JNICALL Java_dev_nxnative_android_Native_note(JNIEnv *env, jclass cls, jstring line) {   // a launcher line into the same log
     (void)cls; char *s = jstr(env, line); fprintf(stderr, "[nxlaunch] %s\n", s); free(s);
 }
