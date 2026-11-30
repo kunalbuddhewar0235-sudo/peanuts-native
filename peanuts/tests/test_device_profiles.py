@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Validate checked-in Android device tuning profiles against the runtime's documented switches.
 
-This is deliberately a policy/schema check, not a claim that a profile is loaded by the APK.
-A profile may only set switches that exist in docs/env_switches.tsv; null means leave the
-runtime's capability- and pressure-based default untouched.
+This checks policy/schema and launcher wiring; it does not claim that the Android build or a real device match has been tested.
+A profile may only set switches that exist in docs/env_switches.tsv; null means leave the runtime's capability- and pressure-based default untouched.
 """
 import json
 import pathlib
@@ -58,7 +57,20 @@ class DeviceProfiles(unittest.TestCase):
                     obj = data[section]
                     for key in keys:
                         self.assertIsNone(obj.get(key), f"{path.name}: {key} needs device measurements")
-                self.assertEqual(data["validation"]["status"], "profile-only-not-yet-applied-or-benchmarked")
+                self.assertEqual(data["validation"]["status"], "runtime-integrated-not-yet-benchmarked")
+
+
+    def test_launcher_profile_wiring(self):
+        activity = (ROOT / "android/app/src/main/java/dev/nxnative/android/GameActivity.java").read_text(encoding="utf-8")
+        loader = (ROOT / "android/app/src/main/java/dev/nxnative/android/DeviceProfile.java").read_text(encoding="utf-8")
+        gradle = (ROOT / "android/app/build.gradle").read_text(encoding="utf-8")
+        self.assertIn("DeviceProfile.apply(this, rFacts, env)", activity)
+        self.assertIn("device-profiles/nothing-phone-3a-adreno810.json", loader)
+        self.assertIn("nxDeviceProfileAssets", gradle)
+        self.assertIn("generated/nxdeviceprofiles/assets/device-profiles", gradle)
+        self.assertIn("value == null", loader)
+        start = activity.index("private void start()")
+        self.assertLess(activity.index("DeviceProfile.apply(this, rFacts, env)", start), activity.index("env.addAll(user)", start))
 
 
 if __name__ == "__main__":
