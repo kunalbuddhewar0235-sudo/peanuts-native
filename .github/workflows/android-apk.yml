@@ -1,0 +1,103 @@
+name: Peanuts Native Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [a810-adreno810-optimization]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: peanuts-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  android-apk:
+    name: Build Peanuts Native APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build components and Linux tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh cmake ninja-build build-essential curl git
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install host-side Python build dependency
+        run: python -m pip install --upgrade pip fonttools zstandard
+
+      - name: Build the real on-device packer stage
+        run: |
+          set -o pipefail
+          peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/peanuts-packer" all 2>&1 | tee "$RUNNER_TEMP/packer-build.log"
+
+      - name: Build Peanuts Native Android APK
+        run: |
+          set -o pipefail
+          cd android/app
+          ./gradlew --no-daemon \
+            -PnxApp=peanuts \
+            -PnxGenericHost=true \
+            -PnxPackStage="$RUNNER_TEMP/peanuts-packer/stage" \
+            apk 2>&1 | tee "$RUNNER_TEMP/android-gradle-build.log"
+
+      - name: Verify APK and device-profile asset
+        run: |
+          APK="android/app/out/nxnative-android-peanuts.apk"
+          test -s "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner" verify "$APK"
+          unzip -l "$APK" | grep -F "assets/device-profiles/nothing-phone-3a-adreno810.json"
+          mkdir -p "$RUNNER_TEMP/apk-check"
+          unzip -p "$APK" assets/device-profiles/nothing-phone-3a-adreno810.json > "$RUNNER_TEMP/apk-check/device-profile.json"
+          python -m json.tool "$RUNNER_TEMP/apk-check/device-profile.json" >/dev/null
+          sha256sum "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: peanuts-native-android-arm64
+          path: android/app/out/nxnative-android-peanuts.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs if the build fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peanuts-native-android-build-logs
+          path: |
+            ${{ runner.temp }}/packer-build.log
+            ${{ runner.temp }}/android-gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7

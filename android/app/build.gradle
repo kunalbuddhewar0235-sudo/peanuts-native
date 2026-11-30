@@ -437,6 +437,15 @@ def nxAdvanced = tasks.register('nxAdvancedAssets', Sync) {
 android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxadvanced/assets'))
 tasks.named('preBuild') { dependsOn nxAdvanced }
 
+ 
+// PEANUTS: conservative per-device runtime policy (JSON source of truth, packaged unchanged in assets/device-profiles/)
+def nxDeviceProfiles = tasks.register('nxDeviceProfileAssets', Sync) {
+    from(new File(repo, 'peanuts/device-profiles')) { include '*.json' }
+    into layout.buildDirectory.dir('generated/nxdeviceprofiles/assets/device-profiles')
+}
+android.sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/nxdeviceprofiles/assets'))
+tasks.named('preBuild') { dependsOn nxDeviceProfiles }
+
 // The shared-font stand-in (GameFonts.java, dm/third_party/fonts): Noto Sans Regular, subset, with its licence, copied at every build into the APK's assets/fonts/
 def nxFontAssets = tasks.register('nxFontAssets', Sync) {
     from(new File(repo, 'dm/third_party/fonts')) { include 'NotoSans-Regular-subset.ttf', 'OFL.txt' }
