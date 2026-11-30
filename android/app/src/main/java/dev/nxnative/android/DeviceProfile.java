@@ -37,7 +37,7 @@ final class DeviceProfile {
         if (Json.num(root, "schema_version") != 1 || profileId == null) return "device profile ignored: unsupported schema";
 
         if (!matches(device, gpu, facts, Build.MODEL, Build.SUPPORTED_ABIS.length == 0 ? "" : Build.SUPPORTED_ABIS[0],
-                Build.VERSION.SDK_INT, Readiness.ramGiBFromFacts(facts))) {
+                Build.VERSION.SDK_INT, ReadinessActivity.ramGib(context))) {
             return "device profile: no exact device/GPU match; runtime defaults retained";
         }
 
