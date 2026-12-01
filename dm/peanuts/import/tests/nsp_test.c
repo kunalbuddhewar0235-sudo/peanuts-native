@@ -363,6 +363,18 @@ static void test_provider(const FxGame *g) {
     pn_nup_close(n);
 }
 
+static void test_direct_exefs(const FxGame *g, const char *dir, const char *tag) {
+    char out[700], mainp[800], npdm[800], tid[17];
+    const char *inputs[2] = { g->base, g->upd };
+    snprintf(out, sizeof out, "%s/%s-direct-game", dir, tag);
+    snprintf(mainp, sizeof mainp, "%s/exefs/main", out);
+    snprintf(npdm, sizeof npdm, "%s/exefs/main.npdm", out);
+    snprintf(tid, sizeof tid, "%016llx", (unsigned long long)g->tid);
+    CHECK(!nximport_extract_exefs(out, inputs, 2, tid), "direct ExeFS extraction from %s base + update (%s)", tag, nximport_last_error());
+    struct stat st;
+    CHECK(!stat(mainp, &st) && st.st_size == 0x100, "direct cache contains the selected update's main");
+    CHECK(!stat(npdm, &st) && st.st_size == 0x80, "direct cache contains main.npdm");
+}
 static int rm_cb(const char *p, const struct stat *st, int flag, struct FTW *f) { (void)st; (void)flag; (void)f; return remove(p); }
 int main(void) {
     const char *td = getenv("TMPDIR"); char dir[500], keys[600], wrong[600], spec[1300], nup[700]; FxKeys k, kw; FxGame plain, comp, card;
@@ -375,6 +387,9 @@ int main(void) {
     strcpy(g_main.name, "main");
     if (nximport_keys(keys)) { printf("the fixture's keys do not load: %s\n", nximport_last_error()); return 2; }
     fx_game(&k, dir, "plain", TID, 0, 0, &plain); fx_game(&k, dir, "lz4", TID, 1, 0, &comp); fx_game(&k, dir, "card", TID, 0, 1, &card);
+    printf("0 direct ExeFS preparation (no .nup / no RomFS copy)\\n");
+    test_direct_exefs(&plain, dir, "plain");
+    test_direct_exefs(&card, dir, "card-xci");
 
     test_importer(&plain, "a plain base and its patch");
     test_importer(&comp, "a compressed base and its compressed patch");
