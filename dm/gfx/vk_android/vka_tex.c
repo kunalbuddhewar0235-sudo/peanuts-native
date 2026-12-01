@@ -3417,7 +3417,14 @@ static VkImageView view_of(const treg_ent *e, vka_img *im, int vt_want, int stor
     int img3d = im->d.target == NVN_TEXTURE_TARGET_3D;
     uint32_t dmax = img3d ? (im->depth ? im->depth : 1) : im->layers;
     uint32_t a0 = v && v->set_layers ? v->min_layer : 0, na = v && v->set_layers && v->nlayers ? v->nlayers : (a0 < dmax ? dmax - a0 : 1);
-    if (l0 >= im->levels || a0 >= dmax) return VK_NULL_HANDLE;
+    if (img3d && vt_want >= 0 && (vt_want == VK_IMAGE_VIEW_TYPE_2D || vt_want == VK_IMAGE_VIEW_TYPE_2D_ARRAY)) {
+        VLOG("3D slice-view trace: texture ID registration target %d, requested view type %d, dim %#x, image %ux%ux%u, levels %u+%u, slices %u+%u, image flags %#x usage %#x",
+             tgt, vt_want, 0u, im->w, im->h, im->depth, l0, nl, a0, na, im->cflags, im->usage);
+    }
+    if (l0 >= im->levels || a0 >= dmax) {
+        if (img3d && vt_want >= 0) VRED("3D slice-view rejected before VkImageView: level %u/%u, slice %u/%u (requested view type %d)", l0, im->levels, a0, dmax, vt_want);
+        return VK_NULL_HANDLE;
+    }
     if (l0 + nl > im->levels) nl = im->levels - l0;
     if (a0 + na > dmax) na = dmax - a0;
     // PEANUTS(upstream-candidate) begin: the pinned level alone, else the levels below (fb_view_levels; upstream cut to the levels below only)
