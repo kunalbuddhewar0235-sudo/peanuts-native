@@ -441,16 +441,6 @@ final class Pack {
 
     Map<String, String> aocLinks(File game, List<String> skipped) {
         Map<String, String> out = new LinkedHashMap<>();
-        DirectDump.Info direct = null;
-        try { direct = DirectDump.read(game); } catch (IOException e) { if (skipped != null) skipped.add("direct dump metadata: " + e.getMessage()); }
-        if (direct != null) {
-            for (Map.Entry<Integer, String> e : aoc.entrySet()) {
-                String target = direct.dlc.get(e.getKey());
-                if (target != null) out.put(e.getKey() + Nup.EXT_NSP, target);
-                else if (skipped != null) skipped.add("add-on " + e.getKey() + ": no matching raw DLC NSP/XCI was selected");
-            }
-            return out;
-        }
         boolean nup = Nup.isNup(game);
         for (Map.Entry<Integer, String> e : aoc.entrySet()) {
             if (!nup) {
