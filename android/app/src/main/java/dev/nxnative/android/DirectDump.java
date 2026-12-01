@@ -66,6 +66,9 @@ final class DirectDump {
                 while (it.hasNext()) { String k = it.next(); try { dlc.put(Integer.parseInt(k), d.getString(k)); } catch (NumberFormatException ignored) {} }
             }
             if (id.length() != 16 || inputs.isEmpty() || keys.isEmpty()) throw new IOException("Direct game metadata is incomplete.");
+            if (!new File(keys).isFile()) throw new IOException("The prod.keys file used to prepare this direct game is no longer available.");
+            for (String p : inputs) if (!new File(p).isFile() || !new File(p).canRead()) throw new IOException("The original game dump is missing or unreadable: " + p);
+            for (String p : dlc.values()) if (!new File(p).isFile() || !new File(p).canRead()) throw new IOException("A selected DLC dump is missing or unreadable: " + p);
             return new Info(id, keys, inputs, dlc, version);
         } catch (JSONException e) { throw new IOException("Cannot read direct NSP/XCI metadata: " + e.getMessage(), e); }
     }
@@ -124,7 +127,8 @@ final class DirectDump {
         if (updatePath != null && !inputs.contains(updatePath)) inputs.add(updatePath);
         if (inputs.size() > 4) throw new IOException("Too many direct mount inputs.");
 
-        File root = new File(context.getExternalFilesDir(null), "direct-nsp/" + appId);
+        File external = context.getExternalFilesDir(null);
+        File root = new File(external != null ? external : context.getFilesDir(), "direct-nsp/" + appId);
         if (root.exists()) {
             if (!new File(root, META).isFile()) throw new IOException("Refusing to overwrite an unrelated folder: " + root);
             deleteTree(root);
@@ -133,7 +137,7 @@ final class DirectDump {
         long selectedVersion = updatePath != null ? updateVersion : 0;
         File packageDir = selectedVersion == 0 ? new File(root, "base") : new File(root, "updates/" + selectedVersion);
         File parent = packageDir.getParentFile();
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create game version cache: " + parent);
+        if (!parent.isDirectory() && !parent.mkdirs()) { deleteTree(root); throw new IOException("Cannot create game version cache: " + parent); }
         String[] in = inputs.toArray(new String[0]);
         if (dev.peanuts.importer.Native.extractExefs(packageDir.getAbsolutePath(), in, appId) != 0) {
             deleteTree(root);
@@ -141,7 +145,8 @@ final class DirectDump {
         }
         File romfs = new File(packageDir, "romfs");
         if (!romfs.mkdirs() && !romfs.isDirectory()) { deleteTree(root); throw new IOException("Cannot create direct RomFS mount placeholder."); }
-        Files.write(new File(romfs, ".direct-source").toPath(), "RomFS is mounted from the original NSP/XCI at run time.\n".getBytes(StandardCharsets.UTF_8));
+        try { Files.write(new File(romfs, ".direct-source").toPath(), "RomFS is mounted from the original NSP/XCI at run time.\n".getBytes(StandardCharsets.UTF_8)); }
+        catch (IOException e) { deleteTree(root); throw e; }
 
         JSONObject meta = new JSONObject();
         try {
@@ -150,13 +155,14 @@ final class DirectDump {
             JSONObject d = new JSONObject(); for (Map.Entry<Integer, String> e : dlc.entrySet()) d.put(String.valueOf(e.getKey()), e.getValue()); meta.put("dlc", d);
         } catch (JSONException e) { deleteTree(root); throw new IOException("Cannot write direct game metadata: " + e.getMessage(), e); }
         File tmp = new File(root, META + ".tmp");
-        Files.write(tmp.toPath(), meta.toString(2).getBytes(StandardCharsets.UTF_8));
+        try { Files.write(tmp.toPath(), meta.toString(2).getBytes(StandardCharsets.UTF_8)); }
+        catch (IOException e) { deleteTree(root); throw e; }
         if (!tmp.renameTo(new File(root, META))) { deleteTree(root); throw new IOException("Cannot publish direct game metadata."); }
         return root;
     }
 
     private static void collect(File dir, int depth, List<File> out) throws IOException {
-        if (depth > 4) return;
+        if (depth > 4 || dir.getName().equalsIgnoreCase("firmware")) return;
         File[] children = dir.listFiles();
         if (children == null) throw new IOException("Cannot read dump folder: " + dir);
         java.util.Arrays.sort(children, Comparator.comparing(File::getName));
