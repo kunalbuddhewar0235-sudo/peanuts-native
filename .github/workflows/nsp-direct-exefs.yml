@@ -1,0 +1,40 @@
+name: NSP direct ExeFS preparation tests
+
+on:
+  push:
+    branches: [work/nsp-direct-launch-stage2]
+    paths:
+      - "dm/peanuts/import/**"
+      - "dm/peanuts/peanuts_nsp.c"
+      - "dm/peanuts/peanuts_nsp.h"
+      - "dm/host/**"
+      - ".github/workflows/nsp-direct-exefs.yml"
+  pull_request:
+    paths:
+      - "dm/peanuts/import/**"
+      - "dm/peanuts/peanuts_nsp.c"
+      - "dm/peanuts/peanuts_nsp.h"
+      - "dm/host/**"
+      - ".github/workflows/nsp-direct-exefs.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nsp-direct-exefs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build zlib1g-dev
+      - name: Configure importer and direct-reader tests
+        run: cmake -S dm/peanuts/import -B build/direct-nsp -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build importer and NSP/XCI runtime tests
+        run: cmake --build build/direct-nsp --parallel 2
+      - name: Run importer, NSP/XCI and ExeFS-only extraction tests
+        run: ctest --test-dir build/direct-nsp --output-on-failure
