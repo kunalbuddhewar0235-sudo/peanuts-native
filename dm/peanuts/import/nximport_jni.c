@@ -85,6 +85,19 @@ JNIEXPORT jint JNICALL Java_dev_peanuts_importer_Native_writeNup(JNIEnv *env, jc
     free(in); free(js); cfree(env, out, o); cfree(env, base, b); return rc;
 }
 
+JNIEXPORT jint JNICALL Java_dev_peanuts_importer_Native_extractExefs(JNIEnv *env, jclass cls, jstring out, jobjectArray inputs, jstring base) {
+    const char *o = cstr(env, out), *b = cstr(env, base);
+    int n = inputs ? (*env)->GetArrayLength(env, inputs) : 0, rc = -1;
+    const char **in = calloc(n ? (size_t)n : 1, sizeof *in);
+    jstring *js = calloc(n ? (size_t)n : 1, sizeof *js);
+    if (o && b && in && js && n > 0 && n <= 8) {
+        for (int i = 0; i < n; i++) { js[i] = (*env)->GetObjectArrayElement(env, inputs, i); in[i] = cstr(env, js[i]); }
+        rc = nximport_extract_exefs(o, in, n, b);
+        for (int i = 0; i < n; i++) { cfree(env, js[i], in[i]); if (js[i]) (*env)->DeleteLocalRef(env, js[i]); }
+    }
+    free(in); free(js); cfree(env, out, o); cfree(env, base, b); return rc;
+}
+
 JNIEXPORT jint JNICALL Java_dev_peanuts_importer_Native_firmwareFonts(JNIEnv *env, jclass cls, jstring dir, jstring out) {
     const char *d = cstr(env, dir), *o = cstr(env, out); int rc = d && o ? nximport_firmware_fonts(d, o) : -1;
     cfree(env, dir, d); cfree(env, out, o); return rc;
