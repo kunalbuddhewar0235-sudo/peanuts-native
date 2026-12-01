@@ -12,6 +12,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#define DIRECT_EXEFS_FILE_MAX (512ull << 20)
+#define DIRECT_EXEFS_TOTAL_MAX (1ull << 30)
+
 static int direct_tid(const char *s, uint64_t *out) {
     if (!s || strlen(s) != 16) return -1;
     char *end = NULL; errno = 0;
@@ -38,6 +41,7 @@ static int direct_name(const char *s) {
 static int direct_write_file(const NxNode *f, const char *dir) {
     char path[1400]; uint8_t *buf = NULL; int fd = -1, rc = -1;
     if (!direct_name(f->name) || f->is_dir) { nx_err("ExeFS contains an unsafe or nested entry: %s", f->name); return -1; }
+    if (f->size > DIRECT_EXEFS_FILE_MAX) { nx_err("ExeFS entry %s exceeds the 512 MiB extraction limit", f->name); return -1; }
     if (snprintf(path, sizeof path, "%s/%s", dir, f->name) >= (int)sizeof path) { nx_err("ExeFS path is too long"); return -1; }
     fd = open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
     if (fd < 0) { nx_err("cannot create %s: %s", path, strerror(errno)); return -1; }
@@ -110,6 +114,13 @@ int nximport_extract_exefs(const char *out_dir, const char **inputs, int n_input
     if (mkdir(tmp, 0700)) { nx_err("cannot create direct game cache: %s", strerror(errno)); goto out; }
     made = 1;
     if (mkdir(exedir, 0700)) { nx_err("cannot create ExeFS cache folder: %s", strerror(errno)); goto out; }
+    {
+        uint64_t total = 0;
+        for (int i = 0; i < tree->nkids; i++) {
+            if (tree->kids[i]->size > DIRECT_EXEFS_TOTAL_MAX - total) { nx_err("ExeFS exceeds the 1 GiB extraction limit"); goto out; }
+            total += tree->kids[i]->size;
+        }
+    }
     for (int i = 0; i < tree->nkids; i++) if (direct_write_file(tree->kids[i], exedir)) goto out;
     if (rename(tmp, out_dir)) { nx_err("cannot publish direct game cache %s: %s", out_dir, strerror(errno)); goto out; }
     made = 0; rc = 0;
