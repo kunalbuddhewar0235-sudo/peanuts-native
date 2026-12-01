@@ -19,6 +19,7 @@
 #include "hle_fs.c"
 #include <ftw.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <time.h>
 #include "nximport.h"
 #include "nx_internal.h"
