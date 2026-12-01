@@ -999,6 +999,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         try {
             Pack pack = Pack.read(packDir);
             DirectDump.Info direct = DirectDump.read(game);
+            if (direct != null && !direct.titleId.equalsIgnoreCase(id)) throw new IOException("The direct NSP/XCI cache belongs to title " + direct.titleId + ", not " + id + ".");
             String romfs = direct != null ? direct.romfsSpec() : pack.romfsPath(game);   // direct dumps mount original NSP/XCI; folders and .nup keep their existing paths
             if (romfs == null) throw new IOException(Nup.isNup(game) ? game.getName() + " has no " + pack.romfsSelector() + " with a RomFS" : "no RomFS in " + game);
             if (readinessHold(id, pack)) return;   // after the pack's own checks (a missing pack says so first), before the save is locked or anything is written (PEANUTS: pack build)
