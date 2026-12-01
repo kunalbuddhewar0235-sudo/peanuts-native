@@ -63,12 +63,17 @@ final class DirectDump {
             Map<Integer, String> dlc = new LinkedHashMap<>();
             if (d != null) {
                 java.util.Iterator<String> it = d.keys();
-                while (it.hasNext()) { String k = it.next(); try { dlc.put(Integer.parseInt(k), d.getString(k)); } catch (NumberFormatException ignored) {} }
+                while (it.hasNext()) {
+                    String k = it.next();
+                    try {
+                        String p = d.getString(k); File source = new File(p);
+                        if (source.isFile() && source.canRead()) dlc.put(Integer.parseInt(k), p);
+                    } catch (NumberFormatException ignored) {}
+                }
             }
             if (id.length() != 16 || inputs.isEmpty() || keys.isEmpty()) throw new IOException("Direct game metadata is incomplete.");
             if (!new File(keys).isFile()) throw new IOException("The prod.keys file used to prepare this direct game is no longer available.");
             for (String p : inputs) if (!new File(p).isFile() || !new File(p).canRead()) throw new IOException("The original game dump is missing or unreadable: " + p);
-            for (String p : dlc.values()) if (!new File(p).isFile() || !new File(p).canRead()) throw new IOException("A selected DLC dump is missing or unreadable: " + p);
             return new Info(id, keys, inputs, dlc, version);
         } catch (JSONException e) { throw new IOException("Cannot read direct NSP/XCI metadata: " + e.getMessage(), e); }
     }
