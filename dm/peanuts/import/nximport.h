@@ -60,6 +60,10 @@ NXIMPORT_API int nximport_firmware_fonts(const char *firmware_dir, const char *o
 NXIMPORT_API int nximport_verify_nup(const char *nup, int (*entry)(void *user, const char *path, unsigned long long size, unsigned long long offset, int codec), void *user);
 // Reads a raw (codec 0) file of a .nup by its path as nximport_verify_nup lists it → out_file.
 NXIMPORT_API int nximport_nup_extract(const char *nup, const char *path, const char *out_file);
+// Extract only the selected game's program ExeFS from raw NSP/XCI inputs into <out_dir>/exefs.
+// RomFS remains in the original dumps and is mounted by the host at run time; no .nup or full RomFS copy is written.
+// base_title_id is the 16-digit application title ID. Direct launch currently requires uncompressed .nca entries (not NSZ/XCZ).
+NXIMPORT_API int nximport_extract_exefs(const char *out_dir, const char **inputs, int n_inputs, const char *base_title_id);
 NXIMPORT_API const char *nximport_last_error(void);
 
 #ifdef __cplusplus
