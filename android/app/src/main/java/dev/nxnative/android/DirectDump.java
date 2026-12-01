@@ -153,14 +153,15 @@ final class DirectDump {
         try { Files.write(new File(romfs, ".direct-source").toPath(), "RomFS is mounted from the original NSP/XCI at run time.\n".getBytes(StandardCharsets.UTF_8)); }
         catch (IOException e) { deleteTree(root); throw e; }
 
-        JSONObject meta = new JSONObject();
+        JSONObject meta = new JSONObject(); String metadata;
         try {
             meta.put("title_id", appId); meta.put("keys", keys.getAbsolutePath()); meta.put("version", selectedVersion);
             JSONArray a = new JSONArray(); for (String p : inputs) a.put(p); meta.put("inputs", a);
             JSONObject d = new JSONObject(); for (Map.Entry<Integer, String> e : dlc.entrySet()) d.put(String.valueOf(e.getKey()), e.getValue()); meta.put("dlc", d);
+            metadata = meta.toString(2);
         } catch (JSONException e) { deleteTree(root); throw new IOException("Cannot write direct game metadata: " + e.getMessage(), e); }
         File tmp = new File(root, META + ".tmp");
-        try { Files.write(tmp.toPath(), meta.toString(2).getBytes(StandardCharsets.UTF_8)); }
+        try { Files.write(tmp.toPath(), metadata.getBytes(StandardCharsets.UTF_8)); }
         catch (IOException e) { deleteTree(root); throw e; }
         if (!tmp.renameTo(new File(root, META))) { deleteTree(root); throw new IOException("Cannot publish direct game metadata."); }
         return root;
