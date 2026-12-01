@@ -96,7 +96,7 @@ final class DirectDump {
             String path = file.getAbsolutePath();
             if (path.indexOf('|') >= 0) throw new IOException("A dump path contains '|', which the direct mount syntax cannot represent: " + path);
             String json = dev.peanuts.importer.Native.probe(path);
-            if (json == null) throw new IOException(file.getName() + " cannot be read with the selected keys: " + Native.lastError());
+            if (json == null) throw new IOException(file.getName() + " cannot be read with the selected keys: " + dev.peanuts.importer.Native.lastError());
             try {
                 JSONArray titles = new JSONArray(json);
                 for (int i = 0; i < titles.length(); i++) {
