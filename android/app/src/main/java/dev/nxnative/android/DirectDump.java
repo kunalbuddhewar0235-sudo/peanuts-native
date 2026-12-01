@@ -140,7 +140,10 @@ final class DirectDump {
         }
         if (!root.mkdirs() && !root.isDirectory()) throw new IOException("Cannot create direct game cache: " + root);
         long selectedVersion = updatePath != null ? updateVersion : 0;
-        File packageDir = selectedVersion == 0 ? new File(root, "base") : new File(root, "updates/" + selectedVersion);
+        // The ExeFS cache represents the selected program build, even when it came from an update.
+        // Keep it in the base code slot so DumpLayout/BuildCheck can find every module consistently;
+        // the original base+update containers, not this folder, decide the live RomFS at run time.
+        File packageDir = new File(root, "base");
         File parent = packageDir.getParentFile();
         if (!parent.isDirectory() && !parent.mkdirs()) { deleteTree(root); throw new IOException("Cannot create game version cache: " + parent); }
         String[] in = inputs.toArray(new String[0]);
