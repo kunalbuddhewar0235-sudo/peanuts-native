@@ -137,7 +137,7 @@ final class DirectDump {
         String[] in = inputs.toArray(new String[0]);
         if (dev.peanuts.importer.Native.extractExefs(packageDir.getAbsolutePath(), in, appId) != 0) {
             deleteTree(root);
-            throw new IOException("Could not extract the selected program ExeFS: " + Native.lastError());
+            throw new IOException("Could not extract the selected program ExeFS: " + dev.peanuts.importer.Native.lastError());
         }
         File romfs = new File(packageDir, "romfs");
         if (!romfs.mkdirs() && !romfs.isDirectory()) { deleteTree(root); throw new IOException("Cannot create direct RomFS mount placeholder."); }
