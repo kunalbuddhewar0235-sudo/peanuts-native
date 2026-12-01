@@ -1376,7 +1376,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      */
     private File aocLinks(File dir, File game, Pack pack, int nupFd) {
         List<String> skipped = new ArrayList<>();
-        Map<String, String> links = pack.aocLinks(game, skipped);
+        Map<String, String> links;
+        DirectDump.Info direct = null;
+        try { direct = DirectDump.read(game); } catch (IOException e) { skipped.add("direct dump metadata: " + e.getMessage()); }
+        if (direct != null) {
+            links = new java.util.LinkedHashMap<>();
+            for (Integer index : pack.aoc.keySet()) {
+                String target = direct.dlc.get(index);
+                if (target != null) links.put(index + Nup.EXT_NSP, target);
+                else skipped.add("add-on " + index + ": no matching raw DLC NSP/XCI was selected");
+            }
+        } else links = pack.aocLinks(game, skipped);
         for (String p : skipped) aocProblems.add("[RED] [nxlaunch] DLC: " + p);
         for (String p : Pack.makeAocLinks(dir, links, t -> nupFd >= 0 ? PickedPath.forHost(t, game, nupFd) : t, (target, path) -> {
             try { Os.symlink(target, path); } catch (ErrnoException e) { throw new IOException(android.system.OsConstants.errnoName(e.errno) + " (" + e.getMessage() + ")"); }
