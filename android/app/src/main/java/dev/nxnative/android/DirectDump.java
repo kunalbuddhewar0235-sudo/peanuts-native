@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import dev.peanuts.importer.Native;
 
 /**
  * Metadata and small ExeFS cache for direct NSP/XCI play.
@@ -75,7 +74,7 @@ final class DirectDump {
         if (sourceFolder == null || !sourceFolder.isDirectory()) throw new IOException("Pick a folder containing your base NSP/XCI, updates and DLC.");
         File keys = new File(context.getFilesDir(), "keys/prod.keys");
         if (!keys.isFile() || !keys.canRead()) throw new IOException("Your prod.keys is missing. Import your own keys in the app's Keys settings first.");
-        if (Native.keys(keys.getAbsolutePath()) != 0) throw new IOException("The app cannot load prod.keys: " + Native.lastError());
+        if (dev.peanuts.importer.Native.keys(keys.getAbsolutePath()) != 0) throw new IOException("The app cannot load prod.keys: " + dev.peanuts.importer.Native.lastError());
 
         List<File> dumps = new ArrayList<>();
         collect(sourceFolder, 0, dumps);
@@ -88,7 +87,7 @@ final class DirectDump {
         for (File file : dumps) {
             String path = file.getAbsolutePath();
             if (path.indexOf('|') >= 0) throw new IOException("A dump path contains '|', which the direct mount syntax cannot represent: " + path);
-            String json = Native.probe(path);
+            String json = dev.peanuts.importer.Native.probe(path);
             if (json == null) throw new IOException(file.getName() + " cannot be read with the selected keys: " + Native.lastError());
             try {
                 JSONArray titles = new JSONArray(json);
@@ -136,7 +135,7 @@ final class DirectDump {
         File parent = packageDir.getParentFile();
         if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create game version cache: " + parent);
         String[] in = inputs.toArray(new String[0]);
-        if (Native.extractExefs(packageDir.getAbsolutePath(), in, appId) != 0) {
+        if (dev.peanuts.importer.Native.extractExefs(packageDir.getAbsolutePath(), in, appId) != 0) {
             deleteTree(root);
             throw new IOException("Could not extract the selected program ExeFS: " + Native.lastError());
         }
