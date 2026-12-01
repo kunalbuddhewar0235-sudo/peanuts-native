@@ -83,7 +83,7 @@ jobs:
           sh peanuts/scripts/check-runtime-version.sh
 
       - name: Build Android on-device packer stage
-        run: zsh android/ondevice/build.sh "$RUNNER_TEMP/nxpack"
+        run: zsh peanuts/scripts/ondevice-stage.sh "$RUNNER_TEMP/nxpack"
 
       - name: Build universal Peanuts Native APK
         working-directory: android/app
