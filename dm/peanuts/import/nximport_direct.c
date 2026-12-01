@@ -107,8 +107,9 @@ int nximport_extract_exefs(const char *out_dir, const char **inputs, int n_input
             nx_err("the selected program ExeFS has no valid main and main.npdm"); goto out;
         }
     }
-    if (mkdir(tmp, 0700) || mkdir(exedir, 0700)) { nx_err("cannot create direct game cache: %s", strerror(errno)); goto out; }
+    if (mkdir(tmp, 0700)) { nx_err("cannot create direct game cache: %s", strerror(errno)); goto out; }
     made = 1;
+    if (mkdir(exedir, 0700)) { nx_err("cannot create ExeFS cache folder: %s", strerror(errno)); goto out; }
     for (int i = 0; i < tree->nkids; i++) if (direct_write_file(tree->kids[i], exedir)) goto out;
     if (rename(tmp, out_dir)) { nx_err("cannot publish direct game cache %s: %s", out_dir, strerror(errno)); goto out; }
     made = 0; rc = 0;
