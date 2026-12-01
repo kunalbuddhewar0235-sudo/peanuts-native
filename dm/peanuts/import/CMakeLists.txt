@@ -21,6 +21,7 @@ set(NXIMPORT_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/nx_icon.c
     ${CMAKE_CURRENT_SOURCE_DIR}/nx_zip.c
     ${CMAKE_CURRENT_SOURCE_DIR}/nximport.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/nximport_direct.c
     ${NX_ZSTD})
 if(ANDROID)
   add_library(nximport SHARED ${NXIMPORT_SOURCES} ${CMAKE_CURRENT_SOURCE_DIR}/nximport_jni.c)

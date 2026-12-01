@@ -44,7 +44,7 @@ import java.util.Locale;
  * readable width, centered on a wide window. The activity handles rotation itself (configChanges), so a size change builds the page again (onConfigurationChanged).
  */
 public final class MainActivity extends Activity {
-    private static final int PICK_GAME = 1, PICK_PACK = 2, PICK_DLL = 3, PICK_DRIVER = 4, PICK_NUP = 5, PICK_NUP_HERE = 6;
+    private static final int PICK_GAME = 1, PICK_PACK = 2, PICK_DLL = 3, PICK_DRIVER = 4, PICK_NUP = 5, PICK_NUP_HERE = 6, PICK_DIRECT_FOLDER = 7;
 
     private final List<Game> games = new ArrayList<>();
     private LinearLayout gameBox;   // the game cards (refresh)
@@ -1010,9 +1010,10 @@ public final class MainActivity extends Activity {
     void addGame() {
         if (!Environment.isExternalStorageManager()) { addWithoutAccess(); return; }
         new PadFocus.Builder(this).setTitle("Add game: your dump is…")
-                .setItems(new String[] {"A folder (with base/, and updates/ if any)", "A .nup file, or an NSP Box .nsp file"}, (d, w) -> {
+                .setItems(new String[] {"A folder (with base/, and updates/ if any)", "A .nup file, or an NSP Box .nsp file", "Raw NSP/XCI folder (direct play; requires prod.keys)"}, (d, w) -> {
                     if (w == 0) pickFolder(PICK_GAME, "Pick your dump folder (with base/, and updates/ if any)");
-                    else pickNup();
+                    else if (w == 1) pickNup();
+                    else pickFolder(PICK_DIRECT_FOLDER, "Pick the folder containing your base NSP/XCI, updates and optional DLC");
                 })
                 .setNegativeButton("Cancel", null).show();
     }
@@ -1031,6 +1032,21 @@ public final class MainActivity extends Activity {
                     else openAccessSettings();
                 })
                 .setNegativeButton("Cancel", null).show();
+    }
+
+    /** Raw encrypted NSP/XCI folder: only ExeFS is cached; the original dumps supply RomFS and DLC at run time. */
+    private void directFolderPicked(File folder) {
+        Toast.makeText(this, "Checking raw NSP/XCI dumps and preparing the small ExeFS cache…", Toast.LENGTH_LONG).show();
+        new Thread(() -> {
+            File game = null; String err = null;
+            try { game = DirectDump.prepare(this, folder); } catch (IOException e) { err = e.getMessage(); }
+            File result = game; String problem = err;
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                if (problem != null) { Ui.explain(this, "Cannot prepare direct NSP/XCI game", problem, folder.getAbsolutePath()).setPositiveButton("OK", null).show(); return; }
+                addAll(List.of(result), true);
+            });
+        }, "nx-direct-dump").start();
     }
 
     /** The file picker for a .nup used where it is (PickedNup) */
@@ -1147,6 +1163,7 @@ public final class MainActivity extends Activity {
         String path = PathUtil.treeToPath(data.getData());
         if (path == null) { error("That folder is not on this phone's storage (" + data.getData() + ")."); return; }
         File dir = new File(path);
+        if (request == PICK_DIRECT_FOLDER) { directFolderPicked(dir); return; }
         if (Folders.activityResult(this, request, dir)) return;
         if (PackUi.activityResult(this, request, dir)) return;
         if (request == PICK_GAME) gamePicked(dir);
@@ -1247,6 +1264,17 @@ public final class MainActivity extends Activity {
             }
             askReplace(k.name, k.game, k.others, replace -> {
                 if (k.pack != null) { addWithPack(k.game, k.id, k.pack.dir, replace); return; }
+                try {
+                    if (DirectDump.read(k.game) != null) {
+                        pendingGame = k.game; pendingId = k.id;
+                        Ui.explain(this, "Direct NSP/XCI needs a ready pack",
+                                "Direct mode keeps RomFS in the original dumps, so Prepare cannot build a pack from a placeholder folder. Pick a compatible Android pack folder (with pack.tsv) to launch this game.",
+                                k.game.getAbsolutePath())
+                                .setPositiveButton("OK", null)
+                                .setNeutralButton("Pick a pack folder", (d, w) -> pickFolder(PICK_PACK, "Pick the Android pack folder (with pack.tsv)")).show();
+                        return;
+                    }
+                } catch (IOException e) { error(e.getMessage()); return; }
                 if (replace != null) removeEntries(replace);   // the user chose this dump: the other's card goes now (nothing is deleted), this one's comes with its pack
                 if (k.found != null && k.found.error == null) {
                     if (k.found.build >= 0 && k.found.build != k.found.version)

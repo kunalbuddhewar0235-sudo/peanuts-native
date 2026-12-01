@@ -998,7 +998,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         File files = getExternalFilesDir(null);
         try {
             Pack pack = Pack.read(packDir);
-            String romfs = pack.romfsPath(game);   // a folder's RomFS folder, or <file>.nup:<selector>/romfs (NUP.md)
+            DirectDump.Info direct = DirectDump.read(game);
+            if (direct != null && !direct.titleId.equalsIgnoreCase(id)) throw new IOException("The direct NSP/XCI cache belongs to title " + direct.titleId + ", not " + id + ".");
+            String romfs = direct != null ? direct.romfsSpec() : pack.romfsPath(game);   // direct dumps mount original NSP/XCI; folders and .nup keep their existing paths
             if (romfs == null) throw new IOException(Nup.isNup(game) ? game.getName() + " has no " + pack.romfsSelector() + " with a RomFS" : "no RomFS in " + game);
             if (readinessHold(id, pack)) return;   // after the pack's own checks (a missing pack says so first), before the save is locked or anything is written (PEANUTS: pack build)
             // A .nup used where it is (PickedNup): the host gets a descriptor of it, fd:<n>/<name>, wherever it would get the file's path (DM_ROMFS, the add-on links);
@@ -1034,6 +1036,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                     "DM_ROMFS=" + romfs, "DM_SAVE=" + save, "DM_TEMP=" + temp, "DM_ROOT=" + root, "DM_AOC_DIR=" + aoc,
                     "HOME=" + files, "TMPDIR=" + getCacheDir(), "DM_BUILD_COMMIT=" + BuildConfig.NX_COMMIT,
                     "DM_CTL=" + new File(files, "ctl.txt"), "NX_EXIT_RECORD=" + ExitWatch.record(this)));   // live control lines (android/TESTING.md "Live control", android/tools/nxctl.sh); DM_CTL= in env.txt turns it off
+            if (direct != null) env.add("DM_NX_KEYS=" + direct.keys);   // direct raw NSP/XCI decryption; the dump remains mounted for RomFS and add-ons
             env.addAll(dev.peanuts.build.GenericProfile.envLines(this, id, packDir));   // PEANUTS: packDir: a modded variant's own profile.bin (GenericProfile)   // PEANUTS: -PnxGenericHost=true DM_PROFILE_PATH/DM_PROFILE_SEED; empty list otherwise
             env.add(0, "NX_BUILD_TAG=" + Prefs.buildTag(this) + " \u00b7 signer " + Prefs.signerId(this));   // nxlaunch.c writes it as the log's first line; the signer says which key signed the APK (Signer)
             // a program pack (a Switch 2 Edition's program 1): each program index's RomFS for the indexed MountRom (hle_fs.c DM_ROMFS_PROGRAM_<i>; 0 is the game's, "conorig")
@@ -1132,7 +1135,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             if ("java".equals(testCrash)) { Native.note("[RED] DM_TEST_CRASH=java: an exception on the main thread in 10 s"); ExitWatch.testCrash(ui); }   // =native: nxlaunch.c
             if (readinessLine != null) Native.note(readinessLine + (triedAnyway ? "; the player chose Try anyway" : ""));   // the readiness check (readinessHold)
             if (badDriverLine != null) Native.note(badDriverLine);   // PEANUTS: a known bad driver build (KnownDrivers)
-            Native.note("[nxlaunch] game: " + game + (nupFd >= 0 ? " (.nup used where it is, descriptor " + nupFd + ")" : Nup.isNup(game) ? " (.nup)" : " (folder)") + ", DM_ROMFS " + romfs
+            Native.note("[nxlaunch] game: " + game + (direct != null ? " (direct raw NSP/XCI)" : nupFd >= 0 ? " (.nup used where it is, descriptor " + nupFd + ")" : Nup.isNup(game) ? " (.nup)" : " (folder)") + ", DM_ROMFS " + romfs
                     + ", pack " + packDir);
             Native.note("[nxlaunch] save: " + save + " (" + saveHow + ")" + (saveNote != null ? "; " + saveNote : ""));
             if (cheatNote != null) Native.note(cheatNote);
@@ -1343,7 +1346,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
 
     /** Environment keys only the launcher sets: a line of env.txt, env-<id>.txt or the game's own lines that names one is refused (DM_SAVE: see allowSave) */
-    static final java.util.Set<String> PROTECTED = new java.util.HashSet<>(java.util.Arrays.asList("DM_SAVE", "DM_ROMFS", "DM_TEMP", "DM_ROOT", "DM_AOC_DIR", "HOME"));
+    static final java.util.Set<String> PROTECTED = new java.util.HashSet<>(java.util.Arrays.asList("DM_SAVE", "DM_ROMFS", "DM_TEMP", "DM_ROOT", "DM_AOC_DIR", "DM_NX_KEYS", "HOME"));
     private final List<String> refused = new ArrayList<>();
     private String testSave;   // DM_SAVE from env-<id>.txt in the test app: a test run's own save folder (a copied seed), never the user's
 
@@ -1374,7 +1377,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
      */
     private File aocLinks(File dir, File game, Pack pack, int nupFd) {
         List<String> skipped = new ArrayList<>();
-        Map<String, String> links = pack.aocLinks(game, skipped);
+        Map<String, String> links;
+        DirectDump.Info direct = null;
+        try { direct = DirectDump.read(game); } catch (IOException e) { skipped.add("direct dump metadata: " + e.getMessage()); }
+        if (direct != null) {
+            links = new java.util.LinkedHashMap<>();
+            for (Integer index : pack.aoc.keySet()) {
+                String target = direct.dlc.get(index);
+                if (target != null) links.put(index + Nup.EXT_NSP, target);
+                else skipped.add("add-on " + index + ": no matching raw DLC NSP/XCI was selected");
+            }
+        } else links = pack.aocLinks(game, skipped);
         for (String p : skipped) aocProblems.add("[RED] [nxlaunch] DLC: " + p);
         for (String p : Pack.makeAocLinks(dir, links, t -> nupFd >= 0 ? PickedPath.forHost(t, game, nupFd) : t, (target, path) -> {
             try { Os.symlink(target, path); } catch (ErrnoException e) { throw new IOException(android.system.OsConstants.errnoName(e.errno) + " (" + e.getMessage() + ")"); }

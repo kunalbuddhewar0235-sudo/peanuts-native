@@ -9,6 +9,8 @@ public final class Native {
     public static native String probe(String file);                                  // JSON array: [{"title_id","app_id","kind","version","name","publisher","size","unpack","check"}], null on failure
     public static native int    icon(String file, String titleId, String outPng);     // titleId null = the first title with an icon
     public static native int    writeNup(String out, String[] inputs, String baseTitleId, Progress cb);
+    /** Extracts only ExeFS from selected raw NSP/XCI inputs; the RomFS stays in the original dumps. */
+    public static native int    extractExefs(String outDir, String[] inputs, String baseTitleId);
     public static native int    firmwareFonts(String firmwareDir, String outDir);     // writes <outDir>/standard.ttf and nintendo_ext.ttf
     public static native String lastError();
     public static native void   setThreads(int n);                                   // worker threads for writeNup (0 = online CPUs capped at 6)
