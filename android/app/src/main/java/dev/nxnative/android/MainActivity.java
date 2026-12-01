@@ -1264,6 +1264,17 @@ public final class MainActivity extends Activity {
             }
             askReplace(k.name, k.game, k.others, replace -> {
                 if (k.pack != null) { addWithPack(k.game, k.id, k.pack.dir, replace); return; }
+                try {
+                    if (DirectDump.read(k.game) != null) {
+                        pendingGame = k.game; pendingId = k.id;
+                        Ui.explain(this, "Direct NSP/XCI needs a ready pack",
+                                "Direct mode keeps RomFS in the original dumps, so Prepare cannot build a pack from a placeholder folder. Pick a compatible Android pack folder (with pack.tsv) to launch this game.",
+                                k.game.getAbsolutePath())
+                                .setPositiveButton("OK", null)
+                                .setNeutralButton("Pick a pack folder", (d, w) -> pickFolder(PICK_PACK, "Pick the Android pack folder (with pack.tsv)")).show();
+                        return;
+                    }
+                } catch (IOException e) { error(e.getMessage()); return; }
                 if (replace != null) removeEntries(replace);   // the user chose this dump: the other's card goes now (nothing is deleted), this one's comes with its pack
                 if (k.found != null && k.found.error == null) {
                     if (k.found.build >= 0 && k.found.build != k.found.version)
