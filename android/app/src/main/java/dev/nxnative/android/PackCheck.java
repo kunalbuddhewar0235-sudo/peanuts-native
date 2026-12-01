@@ -61,7 +61,14 @@ final class PackCheck {
     }
 
     /** null when the pack's code is of the game build in the folder and of a build this APK supports, else why not (BuildCheck.build; the build IDs that differ are in the message) */
-    static String build(Pack p, File game) { return BuildCheck.build(p, game).message; }
+    static String build(Pack p, File game) {
+        BuildCheck.Result result = BuildCheck.build(p, game);
+        if (result.kind == BuildCheck.Kind.ROMFS) {
+            try { if (DirectDump.read(game) != null) return null; }   // direct mode's RomFS is in the source NSP/XCI, not the small ExeFS cache folder
+            catch (IOException e) { return e.getMessage(); }
+        }
+        return result.message;
+    }
 
     /** null when the pack has this APK's shader library, else why not */
     static String shaders(File packDir, String titleId) { return Pack.libraryProblem(packDir, titleId); }
