@@ -36,6 +36,9 @@ app_pool	0xCD500000
 sys_resource	0x0
 # the rewritten modules are larger than the default 64 MB of used memory
 mem_used	0x4600000
+# A810/low-RAM Android Vulkan profile: bound placement chunks and the adaptive image-cache ceiling.
+low_ram_place_part_mb	256
+low_ram_img_cache_max_mb	1024
 
 # ---- Frame rate ----
 # 60 fps (30 on the Switch): the frame limiter waits until 33.333 ms have passed since the frame started, a constant the host sets to 1000 / fps_target (hle_fpslock.c), and the game
